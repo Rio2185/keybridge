@@ -387,7 +387,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-01.1';
+const APP_VERSION='v2026-12-01.2';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -1000,15 +1000,16 @@ window.addEventListener('popstate', ()=>{
   if($('viewHome').classList.contains('hidden')){ show('Home'); history.pushState(null,''); return; }    // Unteransicht -> Start
   history.back();                                                                                        // Start & nichts offen -> schließen
 });
-/* ---------- Aufruf aus MAS Scan: keybridge-app.html?sn=5CD… ----------
-   → HP-Scan öffnen, SN ins Feld, automatisch „weiter an PartSurfer“.
-   Blockiert Chrome das Öffnen ohne Tipp, leuchtet der Knopf – dann einmal tippen. */
-(function(){
-  let sn=null;
-  try{ sn=new URLSearchParams(location.search).get('sn'); }catch(e){}
-  if(!sn) return;
-  sn=sn.trim().toUpperCase().replace(/[^A-Z0-9#\-]/g,'').slice(0,40);
-  try{ history.replaceState(history.state,'',location.pathname); }catch(e){}   // ?sn weg: Neuladen startet normal
+/* ---------- Aufruf aus MAS Scan ----------
+   Weg 1: Adresse keybridge-app.html?sn=5CD…  (bzw. #sn=…)
+   Weg 2: Zwischenablage – MAS Scan kopiert die SN vor dem Öffnen. KeyBridge schaut beim Start und jedes Mal,
+          wenn die App wieder in den Vordergrund kommt, nach; eine NEUE 10-stellige SN wird übernommen.
+   Dann: HP-Scan öffnen, SN ins Feld, automatisch „weiter an PartSurfer“
+   (blockiert Chrome das Öffnen ohne Tipp, leuchtet der Knopf – dann einmal tippen). */
+const KB_SN=/^[A-Z0-9]{10}$/;
+let kbUrlTaken=false;   // SN kam über die Adresse → aktuellen Inhalt der Zwischenablage nur als „gesehen“ merken
+function takeSn(sn, how){
+  sn=(sn||'').trim().toUpperCase().replace(/[^A-Z0-9#\-]/g,'').slice(0,40);
   if(!sn) return;
   show('Hp');
   $('snInput').value=sn; $('hpExtra').innerHTML=''; snChanged();
@@ -1018,9 +1019,37 @@ window.addEventListener('popstate', ()=>{
     let w=null;
     try{ w=window.open(psUrl(sn),'_blank'); }catch(e){}
     if(w){ try{ w.opener=null; }catch(e){} toast('An PartSurfer übergeben'); }
-    else { btn.classList.add('attn'); toast('Tippen: weiter an PartSurfer'); }
+    else { btn.classList.add('attn'); toast('SN '+sn+' – tippen: weiter an PartSurfer'); }
   },300);
+}
+(function(){
+  let sn=null; const raw=location.search+location.hash;
+  try{ sn=new URLSearchParams(location.search).get('sn') || new URLSearchParams(location.hash.slice(1)).get('sn'); }catch(e){}
+  $('ver').textContent+=' · Aufruf: '+(raw||'–');                       // vorübergehend: zeigt, was ankommt
+  if(sn){
+    try{ history.replaceState(history.state,'',location.pathname); }catch(e){}   // ?sn weg: Neuladen startet normal
+    try{ localStorage.setItem('kb_lastClip', sn.trim().toUpperCase()); }catch(e){}
+    kbUrlTaken=true;
+    takeSn(sn,'url');
+  }
 })();
+let clipBusy=false;
+async function checkClip(){
+  if(clipBusy || document.visibilityState!=='visible') return;
+  clipBusy=true;
+  try{
+    let t='';
+    try{ t=((await navigator.clipboard.readText())||'').trim().toUpperCase(); }catch(e){ return; }
+    if(kbUrlTaken){ kbUrlTaken=false; try{ localStorage.setItem('kb_lastClip', t); }catch(e){} return; }
+    let last=''; try{ last=localStorage.getItem('kb_lastClip')||''; }catch(e){}
+    if(!KB_SN.test(t) || t===last) return;                               // nur eine NEUE Seriennummer
+    try{ localStorage.setItem('kb_lastClip', t); }catch(e){}
+    takeSn(t,'clip');
+  } finally { clipBusy=false; }
+}
+document.addEventListener('visibilitychange', ()=>setTimeout(checkClip,250));
+window.addEventListener('focus', ()=>setTimeout(checkClip,250));
+setTimeout(checkClip,600);
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
 </script>
 </body>
