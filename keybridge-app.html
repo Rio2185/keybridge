@@ -49,6 +49,11 @@
   button:disabled{opacity:.4;box-shadow:none}
 
   h2{font-size:16px;margin:6px 0 12px;color:var(--mut);font-weight:600}
+  .vhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px}
+  .vhead h2{margin:0}
+  .vback{width:auto;flex:none;padding:8px 13px;background:#16221a;color:var(--txt);
+         border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:700;box-shadow:none}
+  .vback:active{border-color:var(--accent)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
   small{color:var(--mut)}
   .hidden{display:none}
@@ -183,10 +188,43 @@
   .arow label{color:var(--mut);font-size:13px}
   .arow input{width:110px;background:#0d140d;border:1px solid var(--line);color:var(--txt);
               border-radius:8px;padding:8px;font-size:14px}
-  /* ---- Aufruf aus MAS Scan: Knopf leuchtet, falls Chrome das automatische Öffnen blockiert ---- */
-  button.attn{animation:pillPulse .7s ease-in-out infinite}
   select.sel{width:100%;margin-top:6px;background:#0d140d;border:1px solid var(--line);color:var(--txt);
              border-radius:8px;padding:10px;font-size:14px}
+
+  /* ============ Desktop / aufgeklapptes Foldable (ab 720px): breiter, mehrspaltig ============ */
+  @media(min-width:720px){
+    body{height:auto;min-height:100dvh;overflow:auto}                  /* fit-to-screen aufheben, normal scrollen */
+    .wrap{max-width:1040px;padding:18px 28px 48px}
+    header{max-width:1040px;padding:12px 28px}
+    .view:not(.hidden){flex:none;min-height:0}
+    .view:not(#viewHome):not(.hidden){overflow:visible}
+    #viewHome:not(.hidden){display:block;overflow:visible}
+
+    /* Startseite: Kacheln nebeneinander */
+    .tiles{flex-direction:row;gap:18px}
+    #viewHome:not(.hidden) .tiles{flex:none}
+    #viewHome:not(.hidden) .tiles .tile{flex:1 1 0;min-height:172px}
+    .kbico{width:104px;height:64px}
+    .bootrow{gap:18px;margin-top:18px}
+    #ver{margin-top:16px}
+
+    /* Tastatur: zwei ausbalancierte Spalten */
+    #viewKb:not(.hidden){display:block;column-count:2;column-gap:18px}
+    #viewKb .vhead{column-span:all}
+    #viewKb .card,#viewKb details.card{break-inside:avoid;margin-bottom:18px}
+
+    /* HP: Scannen links, Analyse rechts */
+    #viewHp:not(.hidden){display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+    #viewHp>h2,#viewHp>.layrow{grid-column:1 / -1}
+    #viewHp>.card{margin-bottom:0}
+
+    /* Ergebnisse & Letzte Scans: Werte in zwei Spalten */
+    #resList,#scanList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #resList .sendedit,#resList .sendbtn,#resList .sendedit .sendbtn{margin-bottom:0}
+  }
+  @media(min-width:1040px){
+    .wrap{max-width:1100px} header{max-width:1100px}
+  }
 </style>
 </head>
 <body>
@@ -234,7 +272,7 @@
 
   <!-- ===== Tastatur ===== -->
   <main id="viewKb" class="view hidden">
-    <h2>Tastatur → ESP32</h2>
+    <div class="vhead"><h2>Tastatur → ESP32</h2><button class="vback" data-home>‹ Zurück</button></div>
     <div class="card">
       <small>Layout am Zielgerät</small>
       <div class="seg">
@@ -268,19 +306,6 @@
       </div>
     </div>
     <details class="card">
-      <summary>Tempo (für BIOS / Branding)</summary>
-      <div class="seg" style="margin-top:12px">
-        <button id="spFast" class="on">Normal</button>
-        <button id="spSlow">BIOS (langsam)</button>
-      </div>
-      <div class="slider"><label>Halten (Tastendruck) <span id="vHold">6</span> ms</label>
-        <input type="range" id="rHold" min="1" max="120" value="6"></div>
-      <div class="slider"><label>Pause (zwischen Zeichen) <span id="vGap">10</span> ms</label>
-        <input type="range" id="rGap" min="0" max="200" value="10"></div>
-      <div class="slider"><label>Vorlauf (vor dem Tippen) <span id="vLead">0</span> ms</label>
-        <input type="range" id="rLead" min="0" max="1000" step="50" value="0"></div>
-    </details>
-    <details class="card">
       <summary>Auto-Taste (fürs Boot-Menü)</summary>
       <div class="slider"><label>Taste</label>
         <select id="repKey" class="sel">
@@ -309,6 +334,19 @@
       </div>
       <div class="hint">Erst „Start" drücken, dann den Rechner starten – der ESP hämmert die Taste in den Boot-Moment.</div>
     </details>
+    <details class="card">
+      <summary>Tempo (für BIOS / Branding)</summary>
+      <div class="seg" style="margin-top:12px">
+        <button id="spFast" class="on">Normal</button>
+        <button id="spSlow">BIOS (langsam)</button>
+      </div>
+      <div class="slider"><label>Halten (Tastendruck) <span id="vHold">6</span> ms</label>
+        <input type="range" id="rHold" min="1" max="120" value="6"></div>
+      <div class="slider"><label>Pause (zwischen Zeichen) <span id="vGap">10</span> ms</label>
+        <input type="range" id="rGap" min="0" max="200" value="10"></div>
+      <div class="slider"><label>Vorlauf (vor dem Tippen) <span id="vLead">0</span> ms</label>
+        <input type="range" id="rLead" min="0" max="1000" step="50" value="0"></div>
+    </details>
   </main>
 
   <!-- ===== HP-Scan ===== -->
@@ -320,6 +358,7 @@
         <button class="on" data-m="EN">EN</button>
         <button data-m="DE">DE</button>
       </div>
+      <button class="vback" data-home style="margin-left:auto">‹ Zurück</button>
     </div>
     <div class="card">
       <small>Seriennummer</small>
@@ -341,14 +380,14 @@
 
   <!-- ===== Letzte Scans ===== -->
   <main id="viewScans" class="view hidden">
-    <h2>Letzte Scans</h2>
+    <div class="vhead"><h2>Letzte Scans</h2><button class="vback" data-home>‹ Zurück</button></div>
     <div class="hint">Tippen öffnet die Ergebnisse dieses Scans (Datum/Uhrzeit werden neu gezogen).</div>
     <div class="card"><div id="scanList"></div></div>
   </main>
 
   <!-- ===== Ergebnisse (Fenster 5) ===== -->
   <main id="viewRes" class="view hidden">
-    <h2>Ergebnisse → an ESP senden</h2>
+    <div class="vhead"><h2>Ergebnisse → an ESP senden</h2><button class="vback" data-home>‹ Zurück</button></div>
     <div class="hint">Tippen = Wert als Tastaturbefehl an den ESP. (ESP muss verbunden sein.)</div>
     <div class="layrow">
       <small>Layout zum Senden</small>
@@ -387,7 +426,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-01.3';
+const APP_VERSION='v2026-12-01.4';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -418,14 +457,22 @@ function pillHide(){ clearInterval(pillCd); pillStop=null; pillActive=false; $('
 $('repPill').onclick=()=>{ const f=pillStop; pillHide(); if(f) f(); };
 
 /* ---------- Navigation ---------- */
-function show(v){
+let navHist=[];
+const curView=()=>{ const el=document.querySelector('.view:not(.hidden)'); return el?el.id.replace('view',''):'Home'; };
+function show(v, isBack){
+  const cur=curView();
+  if(!isBack){
+    if(v==='Home') navHist=[];                    // Startseite = Wurzel
+    else if(cur!==v) navHist.push(cur);           // Vorwärts: Herkunft merken
+  }
   ['Home','Kb','Hp','Res','Scans'].forEach(n=>$('view'+n).classList.toggle('hidden', n!==v));
   $('homeBtn').hidden = (v==='Home');
   pillRender();                                   // Pill nur außerhalb der Startseite zeigen
 }
+function goBack(){ show(navHist.pop()||'Home', true); }   // nur EINE Ebene zurück
 $('tileKb').onclick=()=>show('Kb');
 $('tileHp').onclick=()=>show('Hp');
-$('homeBtn').onclick=()=>show('Home');
+$('homeBtn').onclick=()=>goBack();
 
 /* ---------- ESP / BLE ---------- */
 const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -764,7 +811,7 @@ function stopScan(){
 function labelValue(lines, labels){
   for(let i=0;i<lines.length;i++){
     for(const lab of labels){
-      const m=lines[i].match(new RegExp(lab+'\\s*[:#]?\\s*(.*)','i'));
+      const m=lines[i].match(new RegExp('^'+lab+'\\s*[:#]\\s*(.*)','i'));  // Label am Zeilenanfang + Doppelpunkt -> "Part Description" u.ä. kollidieren nicht mit "Description"
       if(m){
         let v=m[1].trim();
         if(!v){ for(let j=i+1;j<lines.length;j++){ if(lines[j]){ v=lines[j].trim(); break; } } }
@@ -777,8 +824,9 @@ function labelValue(lines, labels){
 function extractFB(lines){
   // 1) PartSurfer IMG_DESC1/2/3 -> JEDE Zeile komplett (alle 4er-Gruppen), dann aneinander.
   //    Gruppe = 2-4 Zeichen alnum/Punkt mit mind. 1 Buchstaben (schließt QTY-Ziffer "1" aus).
-  const isGroup = t => /^[.A-Za-z0-9]{2,4}$/.test(t) && /[A-Za-z]/.test(t);
-  const allGroups = str => (str||'').trim().split(/\s+/).filter(isGroup).join('');
+  // Wert einer DESC-Zeile = Feature-Byte-Fragment: nur Leerzeichen raus, alnum + Punkt behalten.
+  // Funktioniert für durchgehende Strings ("476J6S...bhcA") UND für 4er-Gruppen ("3E47 6J6S ...").
+  const cleanVal = str => (str||'').replace(/\s+/g,'').replace(/[^A-Za-z0-9.]/g,'');
   const byN={};
   for(let i=0;i<lines.length;i++){
     const m = lines[i].match(/DESC\s*(\d)/i);          // "Description" hat keine Ziffer -> kein Treffer
@@ -786,14 +834,14 @@ function extractFB(lines){
     const n=+m[1];
     if(byN[n]) continue;
     let val='';
-    // Handy-Format: Wert in der folgenden "Part Description :"-Zeile (GANZE Zeile, alle Gruppen)
+    // Handy-Format: Wert in der folgenden "Part Description :"-Zeile
     for(let j=i;j<lines.length && j<i+6;j++){
       const pd=(lines[j]||'').match(/Part Description\s*[:#]?\s*(.+)/i);
-      if(pd){ const g=allGroups(pd[1]); if(g){ val=g; break; } }
+      if(pd){ const g=cleanVal(pd[1]); if(g.length>=6 || /^\./.test(g)){ val=g; break; } }  // kurzer Schlussteil wie ".A3" erlaubt (beginnt mit Punkt); "-N/A-"->"NA" nicht
       if(j>i && /DESC\s*\d/i.test(lines[j])) break;    // nächster DESC -> stop
     }
     // PC-Format: Wert in derselben Zeile nach DESCn
-    if(!val) val=allGroups(lines[i].slice(m.index+m[0].length));
+    if(!val){ const g=cleanVal(lines[i].slice(m.index+m[0].length)); if(g.length>=6 || /^\./.test(g)) val=g; }
     if(val) byN[n]=val;
   }
   const keys=Object.keys(byN).sort((a,b)=>a-b);
@@ -978,7 +1026,7 @@ $('bootF10').onclick=()=>bootKey(67);
 $('btnReset').onclick=()=>{
   $('snInput').value=''; $('hpExtra').innerHTML='';
   snChanged();
-  toast('Scan zurückgesetzt'); show('Hp');
+  toast('Scan zurückgesetzt'); navHist=['Home']; show('Hp', true);   // frischer Scan -> zurück führt zur Startseite
 };
 
 $('btnHpScan').onclick=()=>startScan('hp');
@@ -991,74 +1039,20 @@ refreshScansBtn();
 try{ const e=localStorage.getItem('kb_enter'); if(e!==null) $('enter').checked=(e==='1'); }catch(e){}
 $('enter').addEventListener('change',()=>{ try{ localStorage.setItem('kb_enter',$('enter').checked?'1':'0'); }catch(e){} });
 $('ver').textContent='Version '+APP_VERSION;
+// Versionsnummer antippen = neu laden (bewusster Tipp, kein versehentliches Auslösen)
+$('ver').style.cursor='pointer'; $('ver').title='Tippen zum Aktualisieren';
+$('ver').onclick=()=>location.reload();
+// Zurück-Knöpfe in den Ansichten -> zur Startseite
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>goBack());
 
 /* Zurück-Geste / Zurück-Taste: Kamera -> Overlay -> Startseite -> erst dann App schließen */
 try{ history.pushState(null,''); }catch(e){}
 window.addEventListener('popstate', ()=>{
   if($('cam') && $('cam').style.display==='flex'){ stopScan(); history.pushState(null,''); return; }   // Kamera schließen
   if(!$('boOv').classList.contains('hidden')){ $('boOv').classList.add('hidden'); history.pushState(null,''); return; }  // Overlay schließen, läuft unten als Pill weiter
-  if($('viewHome').classList.contains('hidden')){ show('Home'); history.pushState(null,''); return; }    // Unteransicht -> Start
+  if($('viewHome').classList.contains('hidden')){ goBack(); history.pushState(null,''); return; }    // Unteransicht -> eine Ebene zurück
   history.back();                                                                                        // Start & nichts offen -> schließen
 });
-/* ---------- Aufruf aus MAS Scan ----------
-   Weg 1: Adresse keybridge-app.html?sn=5CD…  (bzw. #sn=…)
-   Weg 2: Zwischenablage – MAS Scan kopiert die SN vor dem Öffnen. KeyBridge schaut beim Start und jedes Mal,
-          wenn die App wieder in den Vordergrund kommt, nach; eine NEUE 10-stellige SN wird übernommen.
-   Steht die SN schon unter „Letzte Scans“ → genau diesen Scan (Ergebnisse) öffnen.
-   Sonst: HP-Scan öffnen, SN ins Feld, automatisch „weiter an PartSurfer“
-   (blockiert Chrome das Öffnen ohne Tipp, leuchtet der Knopf – dann einmal tippen).
-   Gegen Endlosschleifen: dieselbe SN aus der Zwischenablage wird 10 Minuten lang nicht noch einmal ausgelöst
-   (z. B. beim Zurückkommen von PartSurfer). Gemerkt in localStorage „kb_lastClip“. */
-const KB_SN=/^[A-Z0-9]{10}$/;
-let kbUrlTaken=false;
-function clipMark(sn){ try{ localStorage.setItem('kb_lastClip', JSON.stringify({sn:sn,t:Date.now()})); }catch(e){} }
-function clipSeen(sn){                                       // dieselbe SN vor weniger als 10 Minuten schon ausgelöst?
-  let l=null; try{ l=JSON.parse(localStorage.getItem('kb_lastClip')||'null'); }catch(e){}
-  return !!l && l.sn===sn && Date.now()-(l.t||0) < 10*60*1000;
-}   // SN kam über die Adresse → aktuellen Inhalt der Zwischenablage nur als „gesehen“ merken
-function takeSn(sn, how){
-  sn=(sn||'').trim().toUpperCase().replace(/[^A-Z0-9#\-]/g,'').slice(0,40);
-  if(!sn) return;
-  const hit=scans.find(x=>(x.sn||'').toUpperCase()===sn);
-  if(hit){ renderResult(hit); toast('Aus „Letzte Scans“: '+sn); return; }
-  show('Hp');
-  $('snInput').value=sn; $('hpExtra').innerHTML=''; snChanged();
-  const btn=$('btnPs');
-  btn.addEventListener('click',()=>btn.classList.remove('attn'),{once:true});
-  setTimeout(()=>{
-    let w=null;
-    try{ w=window.open(psUrl(sn),'_blank'); }catch(e){}
-    if(w){ try{ w.opener=null; }catch(e){} toast('An PartSurfer übergeben'); }
-    else { btn.classList.add('attn'); toast('SN '+sn+' – tippen: weiter an PartSurfer'); }
-  },300);
-}
-(function(){
-  let sn=null;
-  try{ sn=new URLSearchParams(location.search).get('sn') || new URLSearchParams(location.hash.slice(1)).get('sn'); }catch(e){}
-  if(sn){
-    try{ history.replaceState(history.state,'',location.pathname); }catch(e){}   // ?sn weg: Neuladen startet normal
-    clipMark(sn.trim().toUpperCase());
-    kbUrlTaken=true;
-    takeSn(sn,'url');
-  }
-})();
-let clipBusy=false;
-async function checkClip(){
-  if(clipBusy || document.visibilityState!=='visible') return;
-  clipBusy=true;
-  try{
-    let t='';
-    try{ t=((await navigator.clipboard.readText())||'').trim().toUpperCase(); }catch(e){ return; }
-    if(!KB_SN.test(t)) return;
-    if(kbUrlTaken){ kbUrlTaken=false; clipMark(t); return; }
-    if(clipSeen(t)) return;
-    clipMark(t);
-    takeSn(t,'clip');
-  } finally { clipBusy=false; }
-}
-document.addEventListener('visibilitychange', ()=>setTimeout(checkClip,250));
-window.addEventListener('focus', ()=>setTimeout(checkClip,250));
-setTimeout(checkClip,600);
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
 </script>
 </body>
