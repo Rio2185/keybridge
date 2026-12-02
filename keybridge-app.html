@@ -116,7 +116,7 @@
   .sendbtn .n{font-size:16px;font-weight:700}
   .sendbtn .v{font:12px ui-monospace,Menlo,Consolas,monospace;color:#06140a;opacity:.75;word-break:break-all}
   /* Enter-Knopf: Aktion, klar abgesetzt von den grünen Daten-Knöpfen */
-  .enterbtn{background:#16221a;box-shadow:none;border:1px solid var(--accent)}
+  .enterbtn{background:#16221a;box-shadow:none;border:1px solid var(--accent);align-items:center;text-align:center}
   .enterbtn .n{color:var(--accent)} .enterbtn .v{color:var(--mut);opacity:1}
   .sendedit{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
   .sendedit .sendbtn{margin-bottom:0;flex:1}
@@ -224,6 +224,7 @@
     /* Ergebnisse & Letzte Scans: Werte in zwei Spalten */
     #resList,#scanList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     #resList .sendedit,#resList .sendbtn,#resList .sendedit .sendbtn{margin-bottom:0}
+    #resList .enterbtn{grid-column:1 / -1;margin-bottom:10px}
   }
   @media(min-width:1040px){
     .wrap{max-width:1100px} header{max-width:1100px}
@@ -429,7 +430,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-02.2';
+const APP_VERSION='v2026-12-02.3';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -919,8 +920,7 @@ async function sendToEsp(val){
 // reiner Enter-Knopf (zwischen Uhrzeit und Seriennummer) – springt im Branding-Tool ins nächste Feld
 function enterRow(){
   const b=document.createElement('button'); b.className='sendbtn enterbtn';
-  b.style.marginBottom='18px';
-  b.innerHTML='<span class="n">Enter</span><span class="v">↵ an den ESP senden</span>';
+  b.innerHTML='<span class="n">Enter Senden</span><span class="v">↵ an den ESP senden</span>';
   b.onclick=()=>sendToEsp('\n');
   return b;
 }
@@ -957,8 +957,8 @@ function renderResult(p){
   const top=$('resTop'); top.innerHTML='';
   top.appendChild(fieldRow('Datum (MM/DD/YYYY)', mmddyyyy(now)));
   top.appendChild(fieldRow('Uhrzeit (hh:mm)', hhmm(now)));
-  top.appendChild(enterRow());                               // Enter-Knopf zwischen Uhrzeit und Seriennummer
   const list=$('resList'); list.innerHTML='';
+  list.appendChild(enterRow());                              // Enter-Knopf (gleiche Breite wie Daten-Knöpfe), zwischen Uhrzeit und Seriennummer
   const items=[];
   if(p.sn)   items.push(['Seriennummer',p.sn]);
   if(p.pn)   items.push(['Produktnummer / SKU',p.pn]);
