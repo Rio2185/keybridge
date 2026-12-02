@@ -115,6 +115,9 @@
   .sendbtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;margin-bottom:10px}
   .sendbtn .n{font-size:16px;font-weight:700}
   .sendbtn .v{font:12px ui-monospace,Menlo,Consolas,monospace;color:#06140a;opacity:.75;word-break:break-all}
+  /* Enter-Knopf: Aktion, klar abgesetzt von den grünen Daten-Knöpfen */
+  .enterbtn{background:#16221a;box-shadow:none;border:1px solid var(--accent)}
+  .enterbtn .n{color:var(--accent)} .enterbtn .v{color:var(--mut);opacity:1}
   .sendedit{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
   .sendedit .sendbtn{margin-bottom:0;flex:1}
   button.editq{flex:none;width:54px;background:#16221a;color:var(--txt);border:1px solid var(--line);
@@ -426,7 +429,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-01.4';
+const APP_VERSION='v2026-12-02.2';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -524,16 +527,21 @@ $('statBar').onclick=()=>{                            // antippen: verbunden -> 
   else connect();
 };
 
+// ---- Serielle Sende-Warteschlange: Web Bluetooth erlaubt nur EINEN GATT-Vorgang gleichzeitig.
+//      Alle Schreibvorgänge laufen hierdurch, damit sie sich nie überlappen (sonst "GATT operation already in progress"). ----
+let _wq = Promise.resolve();
+function enqueue(fn){ _wq = _wq.then(fn).catch(e=>{ console.warn('BLE write:', e && e.message); }); return _wq; }
+function sendCmd(str){ if(!rxChar) return Promise.resolve(); const d=new TextEncoder().encode(str); return enqueue(()=>rxChar.writeValue(d)); }
 async function writeChunked(str){
   if(!rxChar) return;
   const data=new TextEncoder().encode(str);
-  for(let i=0;i<data.length;i+=20){ await rxChar.writeValue(data.slice(i,i+20)); }
+  for(let i=0;i<data.length;i+=20){ const chunk=data.slice(i,i+20); await enqueue(()=>rxChar.writeValue(chunk)); }
 }
 let layout='EN';
-async function sendLayout(){ if(rxChar) await rxChar.writeValue(new TextEncoder().encode('<<'+layout+'>>')); }
+async function sendLayout(){ await sendCmd('<<'+layout+'>>'); }
 async function sendTiming(){
   if(!rxChar) return;
-  await rxChar.writeValue(new TextEncoder().encode('<<T:'+ (+$('rHold').value) +','+ (+$('rGap').value) +','+ (+$('rLead').value) +'>>'));
+  await sendCmd('<<T:'+ (+$('rHold').value) +','+ (+$('rGap').value) +','+ (+$('rLead').value) +'>>');
 }
 async function send(){
   if(!rxChar){ toast('ESP nicht verbunden'); pointConnect(); return; }   // ohne Verbindung: Pfeil statt senden
@@ -561,7 +569,7 @@ $('txt').addEventListener('input', onTxtChange);
 async function sendKeyCmd(k){
   if(!rxChar){ toast('ESP nicht verbunden'); pointConnect(); return; }
   if(k==='ENTER'){ await writeChunked('\n'); return; }   // Enter = bestehender Weg
-  await rxChar.writeValue(new TextEncoder().encode('<<'+k+'>>'));
+  await sendCmd('<<'+k+'>>');
 }
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>sendKeyCmd(b.dataset.k));
 
@@ -586,7 +594,7 @@ function clampDur(withHint){
 $('repInt').addEventListener('blur',()=>clampInt(true));   // erst beim Verlassen prüfen, nicht beim Tippen
 $('repDur').addEventListener('blur',()=>clampDur(true));
 function stopRep(sendStop){
-  if(sendStop && rxChar) rxChar.writeValue(new TextEncoder().encode('<<REPSTOP>>'));
+  if(sendStop) sendCmd('<<REPSTOP>>');
   pillHide();
 }
 $('boOv').onclick=()=>stopRep(true);                       // Tippen aufs Overlay = sofort stoppen
@@ -595,8 +603,8 @@ $('repStart').onclick=()=>{
   bootReset();                                                       // evtl. laufende F9/F10 beenden
   const k=parseInt($('repKey').value,10);
   const iv=clampInt(true), duS=clampDur(true);
-  rxChar.writeValue(new TextEncoder().encode('<<REPSTOP>>'));        // erster Befehl: sauber stoppen
-  rxChar.writeValue(new TextEncoder().encode('<<REP:'+k+','+iv+','+(duS*1000)+'>>'));
+  sendCmd('<<REPSTOP>>');                                            // erster Befehl: sauber stoppen
+  sendCmd('<<REP:'+k+','+iv+','+(duS*1000)+'>>');                    // dann starten (seriell, keine GATT-Kollision)
   $('boKey').textContent=repKeyLabel();
   $('boKey').style.setProperty('--pulse', iv+'ms');        // Puls synchron zum Anschlag-Tempo
   $('boCd').textContent=duS;
@@ -908,6 +916,14 @@ async function sendToEsp(val){
   await writeChunked(val);
   toast('Gesendet');
 }
+// reiner Enter-Knopf (zwischen Uhrzeit und Seriennummer) – springt im Branding-Tool ins nächste Feld
+function enterRow(){
+  const b=document.createElement('button'); b.className='sendbtn enterbtn';
+  b.style.marginBottom='18px';
+  b.innerHTML='<span class="n">Enter</span><span class="v">↵ an den ESP senden</span>';
+  b.onclick=()=>sendToEsp('\n');
+  return b;
+}
 function fieldRow(label,val){
   const w=document.createElement('div'); w.className='card';
   w.innerHTML='<small>'+esc(label)+'</small><div class="row frow" style="margin-top:6px">'
@@ -941,6 +957,7 @@ function renderResult(p){
   const top=$('resTop'); top.innerHTML='';
   top.appendChild(fieldRow('Datum (MM/DD/YYYY)', mmddyyyy(now)));
   top.appendChild(fieldRow('Uhrzeit (hh:mm)', hhmm(now)));
+  top.appendChild(enterRow());                               // Enter-Knopf zwischen Uhrzeit und Seriennummer
   const list=$('resList'); list.innerHTML='';
   const items=[];
   if(p.sn)   items.push(['Seriennummer',p.sn]);
@@ -1005,11 +1022,10 @@ function bootReset(){
   pillHide();
 }
 function bootKey(usage){
-  const enc=s=>new TextEncoder().encode(s);
   if(!rxChar){ toast('ESP nicht verbunden'); pointConnect(); return; }
-  if(bootRun!==null){ rxChar.writeValue(enc('<<REPSTOP>>')); bootReset(); toast('Gestoppt'); return; } // läuft etwas -> erster Druck stoppt IMMER (auch die andere Taste)
-  rxChar.writeValue(enc('<<REPSTOP>>'));                            // erster Befehl: sauber stoppen
-  rxChar.writeValue(enc('<<REP:'+usage+',200,9000>>'));             // dann starten, 9s
+  if(bootRun!==null){ sendCmd('<<REPSTOP>>'); bootReset(); toast('Gestoppt'); return; } // läuft etwas -> erster Druck stoppt IMMER (auch die andere Taste)
+  sendCmd('<<REPSTOP>>');                                           // erster Befehl: sauber stoppen
+  sendCmd('<<REP:'+usage+',200,9000>>');                           // dann starten (seriell, keine GATT-Kollision), 9s
   clearTimeout(bootTimer); clearInterval(bootCd);
   bootRun=usage; updateBootBtns();
   bootLabel(usage===66?'bootF9':'bootF10', usage===66?'F9':'F10'); // aktives Feld behält Beschriftung
@@ -1017,7 +1033,7 @@ function bootKey(usage){
   let s=9; bootLabel(oppId, s);
   bootCd=setInterval(()=>{ s--; if(s<0){ clearInterval(bootCd); } else bootLabel(oppId,s); }, 1000);
   bootTimer=setTimeout(bootReset, 9000);
-  pillShow(usage===66?'F9':'F10', 200, 9, ()=>{ rxChar.writeValue(enc('<<REPSTOP>>')); bootReset(); }); // unten sichtbar, auch in anderen Ansichten
+  pillShow(usage===66?'F9':'F10', 200, 9, ()=>{ sendCmd('<<REPSTOP>>'); bootReset(); }); // unten sichtbar, auch in anderen Ansichten
 }
 $('bootF9').onclick=()=>bootKey(66);
 $('bootF10').onclick=()=>bootKey(67);
