@@ -117,7 +117,7 @@
   .sendbtn .v{font:12px ui-monospace,Menlo,Consolas,monospace;color:#06140a;opacity:.75;word-break:break-all}
   /* Enter-Knopf: Aktion, klar abgesetzt von den grünen Daten-Knöpfen */
   .enterbtn{background:#16221a;box-shadow:none;border:1px solid var(--accent);align-items:center;text-align:center}
-  .enterbtn .n{color:var(--accent)} .enterbtn .v{color:var(--mut);opacity:1}
+  .enterbtn .n{color:var(--accent)} .enterbtn .v{color:var(--mut);opacity:1;font-size:11px}
   .sendedit{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
   .sendedit .sendbtn{margin-bottom:0;flex:1}
   button.editq{flex:none;width:54px;background:#16221a;color:var(--txt);border:1px solid var(--line);
@@ -385,7 +385,7 @@
   <!-- ===== Letzte Scans ===== -->
   <main id="viewScans" class="view hidden">
     <div class="vhead"><h2>Letzte Scans</h2><button class="vback" data-home>‹ Zurück</button></div>
-    <div class="hint">Tippen öffnet die Ergebnisse dieses Scans (Datum/Uhrzeit werden neu gezogen).</div>
+    <div class="hint">Tippen öffnet die Ergebnisse dieses Scans (Datum/Uhrzeit werden neu gezogen). Doppeltippen löscht den Eintrag.</div>
     <div class="card"><div id="scanList"></div></div>
   </main>
 
@@ -430,7 +430,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-02.3';
+const APP_VERSION='v2026-12-02.4';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -1000,9 +1000,21 @@ function renderScans(){
   if(!scans.length){ l.innerHTML='<small>Noch keine Scans.</small>'; return; }
   scans.forEach(s=>{
     const b=document.createElement('button'); b.className='sendbtn';
+    b.style.touchAction='manipulation';                          // kein Doppeltipp-Zoom -> Doppeltipp zählt als 2 Klicks
     b.innerHTML='<span class="n">'+esc(s.sn||'(ohne SN)')+'</span>'
       + (s.name?'<span class="v">'+esc(s.name)+'</span>':'');
-    b.onclick=()=>renderResult(s);
+    let t=null;                                                  // Einfach- vs. Doppeltipp unterscheiden
+    b.onclick=()=>{
+      if(t){                                                     // zweiter Tipp innerhalb des Fensters = löschen
+        clearTimeout(t); t=null;
+        if(confirm('Diesen Eintrag löschen?\n\n'+(s.sn||'(ohne SN)'))){
+          scans=scans.filter(x=>x!==s); saveScans(); refreshScansBtn(); renderScans();
+          toast('Gelöscht');
+        }
+        return;
+      }
+      t=setTimeout(()=>{ t=null; renderResult(s); }, 280);       // sonst nach kurzem Warten öffnen
+    };
     l.appendChild(b);
   });
 }
