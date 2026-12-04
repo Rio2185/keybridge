@@ -118,6 +118,8 @@
   /* Enter-Knopf: Aktion, klar abgesetzt von den grünen Daten-Knöpfen */
   .enterbtn{background:#16221a;box-shadow:none;border:1px solid var(--accent);align-items:center;text-align:center}
   .enterbtn .n{color:var(--accent)} .enterbtn .v{color:var(--mut);opacity:1;font-size:11px}
+  .fbwarn{margin-top:4px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;
+          color:var(--warn);font-size:13px;line-height:1.4;background:rgba(228,87,76,.08)}
   .sendedit{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
   .sendedit .sendbtn{margin-bottom:0;flex:1}
   button.editq{flex:none;width:54px;background:#16221a;color:var(--txt);border:1px solid var(--line);
@@ -225,6 +227,7 @@
     #resList,#scanList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     #resList .sendedit,#resList .sendbtn,#resList .sendedit .sendbtn{margin-bottom:0}
     #resList .enterbtn{grid-column:1 / -1;margin-bottom:10px}
+    #resList .fbwarn{grid-column:1 / -1}
   }
   @media(min-width:1040px){
     .wrap{max-width:1100px} header{max-width:1100px}
@@ -430,7 +433,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const APP_VERSION='v2026-12-02.4';
+const APP_VERSION='v2026-12-03.3';
 const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
@@ -846,11 +849,11 @@ function extractFB(lines){
     // Handy-Format: Wert in der folgenden "Part Description :"-Zeile
     for(let j=i;j<lines.length && j<i+6;j++){
       const pd=(lines[j]||'').match(/Part Description\s*[:#]?\s*(.+)/i);
-      if(pd){ const g=cleanVal(pd[1]); if(g.length>=6 || /^\./.test(g)){ val=g; break; } }  // kurzer Schlussteil wie ".A3" erlaubt (beginnt mit Punkt); "-N/A-"->"NA" nicht
+      if(pd){ const raw=pd[1].trim(); const g=/\//.test(raw)?'':cleanVal(raw); if(g){ val=g; break; } }  // JEDE Länge als DESC-Teil (auch 1 Zeichen wie "r"); nur "-N/A-" o.ä. (enthält "/") ausschließen
       if(j>i && /DESC\s*\d/i.test(lines[j])) break;    // nächster DESC -> stop
     }
     // PC-Format: Wert in derselben Zeile nach DESCn
-    if(!val){ const g=cleanVal(lines[i].slice(m.index+m[0].length)); if(g.length>=6 || /^\./.test(g)) val=g; }
+    if(!val){ const raw=lines[i].slice(m.index+m[0].length); const g=/\//.test(raw)?'':cleanVal(raw); if(g) val=g; }
     if(val) byN[n]=val;
   }
   const keys=Object.keys(byN).sort((a,b)=>a-b);
@@ -969,6 +972,12 @@ function renderResult(p){
   items.forEach(it=>list.appendChild(
     it[0]==='Produktbezeichnung' ? sendBtnEditable(it[0],it[1]) : sendBtn(it[0],it[1])
   ));
+  // Weicher Plausibilitäts-Hinweis: FB endet immer auf Punkt + mind. 2 Zeichen (z. B. .Yr/.FQ, auch mal 4 Zeichen)
+  if(p.fb && !/\.[A-Za-z0-9]{2,}$/.test(p.fb)){
+    const w=document.createElement('div'); w.className='fbwarn';
+    w.textContent='⚠ Feature-Byte endet nicht wie üblich (…·XX) – evtl. unvollständig. Bitte auf PartSurfer gegenprüfen.';
+    list.appendChild(w);
+  }
   show('Res');
 }
 $('btnAnalyse').onclick=async()=>{
